@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Team Task Manager Workspace</title>
+    <style>
+        body { font-family: sans-serif; margin: 30px; background: #f0f2f5; }
+        .box { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 700px; margin: auto; }
+        input, select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; }
+        .hidden { display: none; }
+        .metrics { display: flex; justify-content: space-between; margin-bottom: 20px; text-align: center; }
+        .metric-card { background: #e9ecef; flex: 1; margin: 5px; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h2>📋 Team Task Management System</h2>
+    
+    <div id="auth-section">
+        <input type="text" id="name" placeholder="Name (for Signup)">
+        <input type="email" id="email" placeholder="Email Address">
+        <input type="password" id="password" placeholder="Password">
+        <button onclick="handleAuth('signup')" style="margin-bottom:10px;">Register New User</button>
+        <button onclick="handleAuth('login')" style="background:#007bff;">Log In</button>
+    </div>
+
+    <div id="app-section" class="hidden">
+        <div class="metrics">
+            <div class="metric-card"><h5>Total</h5><p id="m-total">0</p></div>
+            <div class="metric-card"><h5>To Do</h5><p id="m-todo">0</p></div>
+            <div class="metric-card"><h5>Done</h5><p id="m-done">0</p></div>
+        </div>
+        
+        <input type="text" id="proj-name" placeholder="Project Name">
+        <button onclick="createNewProject()">Create Project</button>
+        
+        <h4 style="margin-top:20px;">Your Workspace Projects:</h4>
+        <ul id="project-list"></ul>
+    </div>
+</div>
+
+<script>
+    let jwtToken = localStorage.getItem('token');
+    if (jwtToken) showDashboard();
+
+    async function handleAuth(route) {
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        
+        const res = await fetch(`/api/auth/${route}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, password })
+        });
+        const data = await res.json();
+        if (data.token) {
+            localStorage.setItem('token', data.token);
+            jwtToken = data.token;
+            showDashboard();
+        } else { alert(data.error); }
+    }
+
+    function showDashboard() {
+        document.getElementById('auth-section').classList.add('hidden');
+        document.getElementById('app-section').classList.remove('hidden');
+        getMetrics();
+        getProjects();
+    }
+
+    async function getMetrics() {
+        const res = await fetch('/api/dashboard/metrics', { headers: { 'Authorization': jwtToken } });
+        const data = await res.json();
+        document.getElementById('m-total').innerText = data.totalTasks || 0;
+        document.getElementById('m-todo').innerText = data.todoCount || 0;
+        document.getElementById('m-done').innerText = data.doneCount || 0;
+    }
+
+    async function createNewProject() {
+        const name = document.getElementById('proj-name').value;
+        await fetch('/api/projects', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': jwtToken },
+            body: JSON.stringify({ name })
+        });
+        document.getElementById('proj-name').value = '';
+        getProjects();
+    }
+
+    async function getProjects() {
+        const res = await fetch('/api/projects', { headers: { 'Authorization': jwtToken } });
+        const list = await res.json();
+        const element = document.getElementById('project-list');
+        element.innerHTML = '';
+        list.forEach(p => { element.innerHTML += `<li><strong>${p.name}</strong></li>`; });
+    }
+</script>
+</body>
+</html>
